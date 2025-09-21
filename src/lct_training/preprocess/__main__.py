@@ -23,6 +23,8 @@ class PreprocessParams(argparse.Namespace):
     out_drop: bool
 
     random_samples: Optional[int]
+    n_workers: int
+    store_every: int
 
 
 parser = argparse.ArgumentParser()
@@ -41,6 +43,8 @@ parser.add_argument(
     default=5,
     help="If provided the tool will sample N random texts and log them",
 )
+parser.add_argument("--n_workers", type=int, default=1)
+parser.add_argument("--store_every", type=int, default=1_000)
 args = PreprocessParams()
 parser.parse_args(namespace=args)
 
@@ -51,6 +55,7 @@ try:
     logger.info("Mongo is connected")
 except Exception as e:
     logger.error(f"Could not connect to mongo: {e}")
+    exit(1)
 
 in_db = client[args.in_db]
 in_collection = in_db[args.in_collection]
@@ -64,40 +69,53 @@ if args.out_drop:
 
 
 def process_text(text: str) -> str:
-    return normalize(clean(text))
+    try:
+        text = normalize(clean(text))
+        return text
+    except Exception as e:
+        logger.warning(f"Exception occured while processing test: {e}")
+        return ""
 
 
-docs = [
+existing_ids = [doc[args.in_unique_field] for doc in out_collection.find({})]
+total_docs = [
     (doc[args.in_unique_field], doc[args.in_text_field])
-    for doc in in_collection.find({})
+    for doc in in_collection.find({args.in_unique_field: {"$nin": existing_ids}})
 ]
+docs_len = len(total_docs)
+logger.info(f"Excluding {len(existing_ids)} already processed texts")
+assert in_collection.count_documents({}) - len(total_docs) == len(existing_ids)
 
-ids = [doc[0] for doc in docs]
-texts = [doc[1] for doc in docs]
-if args.random_samples:
-    idxs = random.sample(list(range(args.random_samples)), args.random_samples)
-    for i in idxs:
-        logger.info(process_text(texts[i]))
 
-print(f"Total tasks: {len(texts)}")
-try:
-    docs = Parallel(n_jobs=8, verbose=1)(delayed(process_text)(text) for text in texts)
-except KeyboardInterrupt:
-    logger.info("Interrupted")
-    exit(1)
-except Exception as e:
-    logger.error(f"Error happened while processing: {e}")
-    exit(1)
+for batch in range(docs_len // args.store_every + 1):
+    batch_start = min(docs_len, batch * args.store_every)
+    batch_end = min(docs_len, (batch + 1) * args.store_every)
+    docs = total_docs[batch_start:batch_end]
 
-docs = zip(ids, texts)
-docs = [{args.in_unique_field: id, "text": text} for id, text in docs]
+    ids = [doc[0] for doc in docs]
+    texts = [doc[1] for doc in docs]
 
-if args.random_samples:
-    idxs = random.sample(list(range(args.random_samples)), args.random_samples)
-    for i in idxs:
-        logger.info(process_text(docs[i]["text"]))
+    print(f"Total tasks: {len(texts)}")
+    try:
+        texts = Parallel(n_jobs=args.n_workers, verbose=1)(
+            delayed(process_text)(text) for text in texts
+        )
+    except KeyboardInterrupt:
+        logger.info("Interrupted")
+        exit(1)
+    except Exception as e:
+        logger.error(f"Error happened while processing: {e}")
+        exit(1)
 
-try:
-    out_collection.insert_many(docs, ordered=False)
-except BulkWriteError as e:
-    logger.warning(f"Error when bulk writing: {e}")
+    docs = zip(ids, texts)
+    docs = [{args.in_unique_field: id, "text": text} for id, text in docs]
+
+    if args.random_samples:
+        idxs = random.sample(list(range(args.random_samples)), args.random_samples)
+        for i in idxs:
+            logger.info(docs[i]["text"])
+
+    try:
+        out_collection.insert_many(docs, ordered=False)
+    except BulkWriteError as e:
+        logger.warning(f"Error when bulk writing: {e}")
