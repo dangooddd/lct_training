@@ -77,3 +77,17 @@ texts = [doc.get("text") for doc in docs]
 print(len(texts))
 
 # %%
+import emoji
+from tqdm import tqdm
+
+emoji_count = 0
+print(f"Total docs: {banki.count_documents(after_date_filter)}")
+for doc in tqdm(banki.find(after_date_filter)):
+    text = doc.get("text")
+    if not text:
+        continue
+    emoji_count += emoji.emoji_count(text)
+
+print(f"\nEmoji count: {emoji_count}")
+
+# %%

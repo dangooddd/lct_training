@@ -1,5 +1,5 @@
 import argparse
-from .html import strip_html
+from .cleaning import clean
 
 
 class PreprocessParams(argparse.Namespace):
