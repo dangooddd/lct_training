@@ -33,6 +33,7 @@ from gensim.models import LdaMulticore
 logging.basicConfig(level=logging.INFO)
 
 texts = [list(text["text"].split()) for text in text_collection.find({})]
+texts = [list(filter(lambda word: word != "банк", text)) for text in texts]
 print(f"Corpora size: {len(texts)}")
 
 # %%
@@ -45,10 +46,13 @@ lda = LdaMulticore(
     id2word=dictionary,
     num_topics=20,
     random_state=42,
-    passes=10,
-    workers=8,
+    passes=20,
+    iterations=400,
+    workers=10,
+    alpha=0.001,
+    eta=0.001,
 )
 
 # %%
-for idx, topic in lda.print_topics(num_words=3):
-    print(f"Topic: {idx}: {topic}")
+for idx, topic in lda.print_topics(num_words=5):
+    print(topic)
