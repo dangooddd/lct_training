@@ -16,6 +16,10 @@ def _remove_html(text: str) -> str:
     return BeautifulSoup(text, features="html.parser").get_text()
 
 
+def _remove_links(text: str) -> str:
+    pass
+
+
 def _replace_emojis(text: str, replace_with: Optional[str] = None) -> str:
     """
     Replaces emoji in a string
