@@ -13,6 +13,7 @@ dependencies = [
     "joblib>=1.5.2",
     "matplotlib>=3.10.6",
     "nicegui>=2.24.1",
+    "nltk>=3.9.1",
     "pandas>=2.3.2",
     "pip>=25.2",
     "pyaspeller>=2.0.2",
