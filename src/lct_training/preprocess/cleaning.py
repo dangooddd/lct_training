@@ -5,7 +5,7 @@ from typing import Optional
 
 
 def clean(text: str) -> str:
-    text = _remove_html(text)
+    # text = _remove_html(text)
     text = _replace_emojis(text, " ")
     text = _hard_clean(text)
     text = text.lower()
@@ -17,7 +17,8 @@ def _remove_html(text: str) -> str:
 
 
 def _remove_links(text: str) -> str:
-    pass
+    text = re.sub(r"[^\s]*\w+\.\w+[^\s]*", " ", text)
+    return text
 
 
 def _replace_emojis(text: str, replace_with: Optional[str] = None) -> str:

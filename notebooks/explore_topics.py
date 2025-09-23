@@ -56,3 +56,45 @@ lda = LdaMulticore(
 # %%
 for idx, topic in lda.print_topics(num_words=5):
     print(topic)
+
+
+# %%
+from gensim.models import HdpModel
+from gensim import corpora
+from tqdm import tqdm
+import pandas as pd
+import logging
+
+logger = logging.getLogger()
+
+
+def ngram_tokenize(texts) -> list[list[str]]:
+    tokenized = []
+    for text in tqdm(texts):
+        try:
+            tokenized.append(text.split())
+        except Exception as e:
+            logger.warning(f"Exception occured: {e}")
+    return tokenized
+
+
+def train_hdp(tokenized_texts) -> HdpModel:
+    dictionary = corpora.Dictionary(tokenized_texts)
+
+    corpus = [dictionary.doc2bow(doc) for doc in tokenized_texts]
+    hdp = HdpModel(corpus, dictionary)
+    return hdp
+
+
+df = pd.read_csv("../data/cleaned_texts.csv")
+print(df.head())
+texts = ngram_tokenize(list(df["text"]))
+print(len(texts))
+print("Training hdp...")
+# hdp = train_hdp(texts)
+
+# %%
+topics = hdp.print_topics(num_topics=5, num_words=10)
+for topic in topics:
+    print(topic)
+# %%
