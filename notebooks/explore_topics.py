@@ -82,11 +82,8 @@ def train_hdp(tokenized_texts) -> HdpModel:
     dictionary = corpora.Dictionary(tokenized_texts)
 
     corpus = [dictionary.doc2bow(doc) for doc in tokenized_texts]
-    print(dictionary.doc2bow(tokenized_texts[10]))
-    print(len(tokenized_texts[10]))
-    print(len(dictionary))
-    # hdp = HdpModel(corpus, dictionary)
-    return None  # hdp
+    hdp = HdpModel(corpus, dictionary)
+    return hdp
 
 
 df = pd.read_csv("../data/cleaned_texts.csv")
@@ -94,10 +91,51 @@ print(df.head())
 texts = ngram_tokenize(list(df["text"]))
 print(len(texts))
 print("Training hdp...")
-hdp = train_hdp(texts)
+# hdp = train_hdp(texts)
 
 # %%
 topics = hdp.print_topics(num_topics=5, num_words=10)
 for topic in topics:
     print(topic)
 # %%
+
+# %%
+from gensim.models import HdpModel
+from gensim import corpora
+from tqdm import tqdm
+import pandas as pd
+import logging
+from lct_training.tokenization import n_grams
+import importlib
+
+importlib.reload(n_grams)
+
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger()
+
+
+def train_hdp(tokenized_texts: list[list[str]]) -> HdpModel:
+    logger.info("Creating dictionary...")
+    v_sizes = [10_000, 3_000, 1_000, 100]
+    dictionary = n_grams.Dictionary(tokenized_texts, v_sizes)
+    assert len(dictionary) == sum(v_sizes), f"{len(dictionary)} != {sum(v_sizes)}"
+
+    logger.info("Processing corpus...")
+    corpus = [dictionary.doc2bow(doc) for doc in tokenized_texts]
+
+    logger.info("Training hdp...")
+    hdp = HdpModel(corpus, dictionary)
+    return hdp
+
+
+df = pd.read_csv("../data/cleaned_texts.csv")
+print(df.head())
+texts = [text.split() for text in df["text"] if isinstance(text, str)]
+print(len(texts))
+hdp = train_hdp(texts)
+
+# %%
+
+topics = hdp.print_topics(num_topics=5, num_words=10)
+for topic in topics:
+    print(", ".join([t.split("*")[1].strip() for t in topic[1].split("+")]))

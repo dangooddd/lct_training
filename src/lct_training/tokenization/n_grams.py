@@ -1,89 +1,78 @@
 from nltk.util import ngrams
 from collections import Counter, defaultdict
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class Dictionary:
     def __init__(
         self,
         docs: list[list[str]],
-        n_grams=3,
-        vocab_sizes=[5000, 3000, 1000],
+        vocab_sizes=[10_000, 3_000, 1_000, 100],
     ):
         self.i2t = {}
-        self.ngrams = {}
-        self.total_ngrams = n_grams
+        self.ngrams = defaultdict(dict)
+        self.total_ngrams = len(vocab_sizes)
 
-        combined_tokens = self._init_dict(docs)
-        for i in range(2, n_grams + 1):
-            self._init_ngram(i, combined_tokens)
+        for i in range(len(vocab_sizes)):
+            self._init_ngram(i + 1, docs, vocab_sizes[i])
 
-    def _init_dict(self, docs: list[list[str]]) -> list[int]:
-        combined = []
-        for word in [word for text in docs for word in text.split()]:
-            combined.append(self.add_token(word))
-        return combined
+    def _init_ngram(self, n: int, docs: list[list[str]], target_size: int) -> None:
+        logger.info(f"Initializing {n} grams...")
 
-    def _init_ngram(self, ngram: int, combined_tokens: list[int]):
-        self.ngrams[ngram] = Counter(ngram(combined_tokens, ngram))
+        text_ngrams = [list(ngrams(text, n)) for text in docs]
+
+        ngrams_sets = [set(ng) for ng in text_ngrams]
+        df = defaultdict(int)
+        for text in ngrams_sets:
+            for ngram in text:
+                df[ngram] += 1
+
+        all_ngrams = [ng for text_ng in text_ngrams for ng in text_ng]
+        logger.info(f"All ngrams size: {len(all_ngrams)}")
+        ngram_counter = Counter(all_ngrams)
+        most_common = [(val / df[key], key) for key, val in ngram_counter.items()]
+        most_common.sort(reverse=True)
+
+        for _, token in most_common[:target_size]:
+            self.add_ngram_token(n, token)
 
     def __getitem__(self, idx: int) -> str:
         return self.i2t[idx]
 
-    def add_token(self, token: str) -> int:
-        if token in self.t2i.keys():
-            return
-        id = len(self.t2i)
-        self.t2i[token] = id
-        self.i2t[id] = token
-        return id
+    def add_ngram_token(self, n: int, token: str | tuple[str]) -> None:
+        if isinstance(token, str):
+            text = token
+        else:
+            text = " ".join(token)
+        id = len(self.i2t)
+        self.i2t[id] = text
+        self.ngrams[n][token] = id
 
-    def word_tokenize(self, doc: str) -> list[int]:
-        tokens = [self.t2i.get(word, -1) for word in doc.split()]
-        return tokens
+    def doc2bow(self, doc: list[str]) -> list[tuple[int, int]]:
+        tokens = []
+        for n in reversed(range(1, self.total_ngrams + 1)):
+            it = 0
+            newdoc = []
+            while it < len(doc) - n + 1:
+                seq = tuple(doc[it : it + n])
+                if seq in self.ngrams[n]:
+                    tokens.append(self.ngrams[n][seq])
+                    it += n
+                else:
+                    newdoc.append(doc[it])
+                    it += 1
+            doc = newdoc
+        counts = Counter(tokens)
+        ret = [(key, val) for key, val in counts.items()]
+        return ret
 
-    def doc2bow(self, doc: str) -> list[tuple[int, int]]:
-        tokens = self.word_tokenize(doc)
-        for i in range(len(self.ngrams) - 1, -1, -1):
-            tokens = self._subs(tokens, i)
+    def decode(self, bow: list[tuple[int, int]]):
+        words = []
+        for token, _ in bow:
+            words.append(self[token])
+        return ", ".join(words)
 
-    def _subs(self, tokens: list[int], ngram_idx: int) -> list[int]:
-        pass
-
-
-if __name__ == "__main__":
-    import pandas as pd
-
-    df = pd.read_csv("data/cleaned_texts.csv")
-    texts = list(df["text"])
-    print(len(texts))
-    list_texts = list(filter(lambda text: isinstance(text, str), texts))
-    texts_count = len(list_texts)
-    print(texts_count)
-    texts = "\n".join(list_texts)
-
-    print("Splitting text...")
-    tokens = texts.split()
-    word_freqs = Counter(tokens)
-    print(f"Initial vocab size: {len(word_freqs)}")
-    print(f"Top 10 words: {word_freqs.most_common(10)}")
-    print(
-        f"Words with at least 1000 count: {len([word for word in word_freqs if word_freqs[word] > 100])}"
-    )
-
-    print("Calculating bigrams...")
-    bigram_list = list(ngrams(tokens, 2))
-    bigram_counts = Counter(bigram_list)
-    bigrams_sorted = bigram_counts.most_common()
-
-    print(f"Total bigrams: {len(bigrams_sorted)}")
-    bigram_threshold = 100
-    print(f"Bigrams with at least {bigram_threshold} count: ", end="")
-    print(len(list(filter(lambda c: c[1] > bigram_threshold, bigrams_sorted))))
-
-    low_n = 10
-    for bigram in bigrams_sorted[::-1]:
-        if bigram[1] > 100:
-            print(" ".join(bigram[0]), ":", bigram[1])
-            low_n -= 1
-        if low_n <= 0:
-            break
+    def __len__(self):
+        return len(self.i2t)
