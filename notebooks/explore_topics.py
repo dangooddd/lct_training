@@ -13,6 +13,8 @@ clean_db = client["clean"]
 text_collection = clean_db["texts"]
 text_count = text_collection.count_documents({})
 print(text_count)
+print(client["raw"].list_collection_names())
+print(client["clean"].list_collection_names())
 
 # %%
 empty_docs = text_collection.count_documents({"text": ""})

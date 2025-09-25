@@ -5,12 +5,15 @@ client = MongoClient("localhost", 62301)
 try:
     client.admin.command("ping")
     print("Connected to MongoDB server")
-except:
+except Exception:
     print("Server not available")
 
 # %%
 testdb = client["testdb"]
 testcol = testdb["testcol"]
+db = client["raw"]
+collection = db["banki.ru"]
+print(collection.find_one({}))
 
 # %%
 testcol.insert_one(

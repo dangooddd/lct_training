@@ -9,3 +9,9 @@ topics, probs = topic_model.fit_transform(docs)
 
 print(topic_model.get_topic_info())
 print(topic_model.get_topic(0))  # первые слова в теме 0
+
+# %%
+print(len(topics))
+print(len(docs))
+print(probs.shape)
+print(topic_model.get_topic(topics[1]))
