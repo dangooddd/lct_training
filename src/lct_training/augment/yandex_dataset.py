@@ -1,13 +1,13 @@
 from pymongo import MongoClient
-from ..config import MONGO_HOST, MONGO_PORT
+from ..config import MONGO_HOST, MONGO_PORT, RAW_DB_NAME, BEFORE_AUGMENTATION_COLLECTION
 from . import SYSTEM_PROMPT
+from .ollama import OLLAMA_AUGMENTED_COLLECTION
 from tqdm import tqdm
 from pathlib import Path
 from typer import Typer
 import json
 
-BEFORE_DATASET = "before_llm"
-AFTER_DATASET = "after_llm"
+AUGMENTED_COLLECTION = OLLAMA_AUGMENTED_COLLECTION
 app = Typer()
 
 
@@ -22,7 +22,9 @@ def write_jsonl(jsonl: list[object], file_path: Path):
 @app.command()
 def mongo_to_yandex(
     common_path: Path = Path("data/common.jsonl"),
-    yandex_path: Path = Path("data/yandex.jsonl"),
+    yandex_path: Path = Path("data/yandex_input.jsonl"),
+    augmented_collection_name: str = AUGMENTED_COLLECTION,
+    before_augmentation_collection_name: str = BEFORE_AUGMENTATION_COLLECTION,
 ):
     client = MongoClient(MONGO_HOST, MONGO_PORT)
     try:
@@ -32,14 +34,14 @@ def mongo_to_yandex(
         print("Server not available")
         return
 
-    before_collection = client["raw"][BEFORE_DATASET]
-    after_collection = client["raw"][AFTER_DATASET]
+    collection = client[RAW_DB_NAME][before_augmentation_collection_name]
+    augmented_collection = client[RAW_DB_NAME][augmented_collection_name]
 
     jsonl_common = []
     jsonl_yandex = []
 
-    for document in tqdm(before_collection.find()):
-        if after_collection.find_one({"id": document["id"]}) is None:
+    for document in tqdm(collection.find()):
+        if augmented_collection.find_one({"id": document["id"]}) is None:
             jsonl_common.append({"id": document["id"], "service": document["service"]})
             jsonl_yandex.append(
                 {
@@ -55,7 +57,11 @@ def mongo_to_yandex(
 
 
 @app.command()
-def yandex_to_mongo():
+def yandex_to_mongo(
+    common_path: Path = Path("data/common.jsonl"),
+    yandex_path: Path = Path("data/yandex_output.jsonl"),
+    collection_name: str = "yandex_augmented",
+):
     pass
 
 

@@ -1,8 +1,9 @@
 import asyncio
 import logging
+import typer
 from ollama import AsyncClient
-from typer import Typer
 from ..config import (
+    BEFORE_AUGMENTATION_COLLECTION,
     MONGO_HOST,
     MONGO_PORT,
     RAW_DB_NAME,
@@ -10,6 +11,8 @@ from ..config import (
 from tqdm import tqdm
 from pymongo.synchronous.mongo_client import MongoClient
 from . import SYSTEM_PROMPT, create_messages
+
+OLLAMA_AUGMENTED_COLLECTION = "ollama_augmented"
 
 logging.basicConfig(
     level=logging.INFO,
@@ -122,25 +125,23 @@ async def process_texts(
     return llm_dataset
 
 
-if __name__ == "__main__":
-    app = Typer()
-
-    @app.command()
-    def process(
-        batch_size: int = 8,
-        num_workers: int = 128,
-        model: str = "gemma3:12b",
-        mongo_input_name="before_llm",
-        mongo_output_name="after_llm",
-    ):
-        asyncio.run(
-            process_texts(
-                model=model,
-                num_workers=num_workers,
-                batch_size=batch_size,
-                mongo_input_name=mongo_input_name,
-                mongo_output_name=mongo_output_name,
-            )
+def main(
+    batch_size: int = 8,
+    num_workers: int = 128,
+    model: str = "gemma3:12b",
+    mongo_input_name=BEFORE_AUGMENTATION_COLLECTION,
+    mongo_output_name=OLLAMA_AUGMENTED_COLLECTION,
+):
+    asyncio.run(
+        process_texts(
+            model=model,
+            num_workers=num_workers,
+            batch_size=batch_size,
+            mongo_input_name=mongo_input_name,
+            mongo_output_name=mongo_output_name,
         )
+    )
 
-    app()
+
+if __name__ == "__main__":
+    typer.run(main)
