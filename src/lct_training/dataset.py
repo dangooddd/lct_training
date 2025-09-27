@@ -1,5 +1,5 @@
 from .preprocess import remove_html, replace_emojis, remove_links
-from ..config import (
+from .config import (
     MONGO_HOST,
     MONGO_PORT,
     RAW_DB_NAME,
@@ -13,6 +13,7 @@ import logging
 
 BANKI_COLLECTION_NAME = "banki.ru"
 SRAVNI_COLLECTION_NAME = "sravni.ru"
+app = Typer()
 
 
 def _create_dataset_from_banki(client: MongoClient):
@@ -69,22 +70,22 @@ def create_dataset_from_raw():
     return dataset
 
 
+@app.command()
+def csv(path_to_export: Path):
+    dataset = create_dataset_from_raw()
+    path_to_export.parent.mkdir(parents=True, exist_ok=True)
+    df = pd.DataFrame(dataset)
+    df.to_csv(path_to_export)
+
+
+@app.command()
+def mongo(name_to_export: str):
+    client = MongoClient(MONGO_HOST, MONGO_PORT)
+    dataset = create_dataset_from_raw()
+    collection = client[RAW_DB_NAME][name_to_export]
+    collection.insert_many(dataset)
+    print(client[RAW_DB_NAME].list_collection_names())
+
+
 if __name__ == "__main__":
-    app = Typer()
-
-    @app.command()
-    def csv(path_to_export: Path):
-        dataset = create_dataset_from_raw()
-        path_to_export.parent.mkdir(parents=True, exist_ok=True)
-        df = pd.DataFrame(dataset)
-        df.to_csv(path_to_export)
-
-    @app.command()
-    def mongo(name_to_export: str):
-        client = MongoClient(MONGO_HOST, MONGO_PORT)
-        dataset = create_dataset_from_raw()
-        collection = client[RAW_DB_NAME][name_to_export]
-        collection.insert_many(dataset)
-        print(client[RAW_DB_NAME].list_collection_names())
-
     app()

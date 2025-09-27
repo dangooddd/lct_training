@@ -9,6 +9,7 @@ from ..config import (
 )
 from tqdm import tqdm
 from pymongo.synchronous.mongo_client import MongoClient
+from . import SYSTEM_PROMPT, create_messages
 
 logging.basicConfig(
     level=logging.INFO,
@@ -17,16 +18,6 @@ logging.basicConfig(
     filemode="w",
 )
 logger = logging.getLogger(__name__)
-
-SYSTEM_PROMPT = """
-Ты анализируешь отзывы о газпромбанке.
-Собирай ключевые идеи отзыва и выписывывай услуги и ключевые слова.
-Выходной формат:
-- Краткое описание отзыва
-- Список с основными идеями отзыва
-- Список с услугами, фигурирующими в отзыве
-- Вывод об отзыве
-"""
 
 
 async def process_single_text(
@@ -44,10 +35,7 @@ async def process_single_text(
         try:
             response = await client.chat(
                 model=model,
-                messages=[
-                    {"role": "system", "content": system_prompt},
-                    {"role": "user", "content": text},
-                ],
+                messages=create_messages(text=text, system_prompt=system_prompt),
             )
 
             return {
@@ -97,6 +85,13 @@ async def process_texts(
     mongo_output_name: str,
 ):
     mongo_client = MongoClient(MONGO_HOST, MONGO_PORT)
+    try:
+        mongo_client.admin.command("ping")
+        print("Connected to MongoDB server")
+    except Exception:
+        print("Server not available")
+        return
+
     ollama_client = AsyncClient()
     semaphore = asyncio.Semaphore(num_workers)
     out_collection = mongo_client[RAW_DB_NAME][mongo_output_name]

@@ -8,16 +8,7 @@ from ..config import (
     MONGO_PORT,
     RAW_DB_NAME,
 )
-
-SYSTEM_PROMPT = """
-Ты анализируешь отзывы о газпромбанке.
-Собирай ключевые идеи отзыва и выписывывай услуги и ключевые слова.
-Выходной формат:
-- Краткое описание отзыва
-- Список с основными идеями отзыва
-- Список с услугами, фигурирующими в отзыве
-- Вывод об отзыве
-"""
+from . import SYSTEM_PROMPT, create_messages
 
 logging.basicConfig(
     level=logging.INFO,
@@ -26,13 +17,6 @@ logging.basicConfig(
     filemode="a",
 )
 logger = logging.getLogger(__name__)
-
-
-def create_messages(text: str, system_prompt: str):
-    return [
-        {"role": "system", "content": system_prompt},
-        {"role": "user", "content": text},
-    ]
 
 
 def process_batch(llm: LLM, batch: list[dict], system_prompt: str):
@@ -61,6 +45,13 @@ def process_texts(
     mongo_output_name: str,
 ):
     mongo_client = MongoClient(MONGO_HOST, MONGO_PORT)
+    try:
+        mongo_client.admin.command("ping")
+        print("Connected to MongoDB server")
+    except Exception:
+        print("Server not available")
+        return
+
     out_collection = mongo_client[RAW_DB_NAME][mongo_output_name]
 
     llm = LLM(
