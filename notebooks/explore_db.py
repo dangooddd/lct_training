@@ -12,8 +12,14 @@ except Exception:
 testdb = client["testdb"]
 testcol = testdb["testcol"]
 db = client["raw"]
-collection = db["banki.ru"]
-print(collection.find_one({}))
+collection = db["after_llm"]
+j = 0
+for i, doc in enumerate(collection.find()):
+    if len(doc["text"]) < 500:
+        collection.delete_one({"id": doc["id"]})
+    j = i
+j
+
 
 # %%
 testcol.insert_one(
