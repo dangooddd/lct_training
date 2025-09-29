@@ -86,6 +86,7 @@ async def process_texts(
     num_workers: int,
     mongo_input_name: str,
     mongo_output_name: str,
+    append: bool = False,
 ):
     mongo_client = MongoClient(MONGO_HOST, MONGO_PORT)
     try:
@@ -101,13 +102,14 @@ async def process_texts(
     batch = []
     llm_dataset = []
 
-    for i, document in tqdm(
-        enumerate(mongo_client[RAW_DB_NAME][mongo_input_name].find())
-    ):
-        if out_collection.find_one({"id": document["id"]}) is not None:
+    for i, doc in tqdm(enumerate(mongo_client[RAW_DB_NAME][mongo_input_name].find())):
+        if not append and (
+            out_collection.find_one({"id": doc["id"], "service": doc["service"]})
+            is not None
+        ):
             continue
 
-        batch.append(document)
+        batch.append(doc)
 
         if len(batch) == batch_size:
             processed_batch = await process_batch(
@@ -125,12 +127,13 @@ async def process_texts(
     return llm_dataset
 
 
-def main(
+def augment_collection(
     batch_size: int = 8,
     num_workers: int = 128,
     model: str = "gemma3:12b",
-    mongo_input_name=BEFORE_AUGMENTATION_COLLECTION,
-    mongo_output_name=OLLAMA_AUGMENTED_COLLECTION,
+    mongo_input_name: str = BEFORE_AUGMENTATION_COLLECTION,
+    mongo_output_name: str = OLLAMA_AUGMENTED_COLLECTION,
+    append: bool = False,
 ):
     asyncio.run(
         process_texts(
@@ -139,9 +142,10 @@ def main(
             batch_size=batch_size,
             mongo_input_name=mongo_input_name,
             mongo_output_name=mongo_output_name,
+            append=append,
         )
     )
 
 
 if __name__ == "__main__":
-    typer.run(main)
+    typer.run(augment_collection)

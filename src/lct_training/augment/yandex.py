@@ -5,6 +5,7 @@ from .ollama import OLLAMA_AUGMENTED_COLLECTION
 from tqdm import tqdm
 from pathlib import Path
 from typer import Typer
+import pandas as pd
 import json
 
 AUGMENTED_COLLECTION = OLLAMA_AUGMENTED_COLLECTION
@@ -59,10 +60,33 @@ def mongo_to_yandex(
 @app.command()
 def yandex_to_mongo(
     common_path: Path = Path("data/common.jsonl"),
-    yandex_path: Path = Path("data/yandex_output.jsonl"),
+    yandex_path: Path = Path("data/yandex_output.parquet"),
     collection_name: str = "yandex_augmented",
 ):
-    pass
+    client = MongoClient(MONGO_HOST, MONGO_PORT)
+    try:
+        client.admin.command("ping")
+        print("Connected to MongoDB server")
+    except Exception:
+        print("Server not available")
+        return
+
+    output = pd.read_parquet(yandex_path)
+    common = pd.read_json(common_path, lines=True)
+    collection = client[RAW_DB_NAME][collection_name]
+    documents = []
+
+    for (_, res), (_, doc) in tqdm(zip(output.iterrows(), common.iterrows())):
+        if collection.find_one({"id": doc["id"], "service": doc["service"]}) is None:
+            documents.append(
+                {
+                    "text": res["response"],
+                    "id": doc["id"],
+                    "service": doc["service"],
+                }
+            )
+
+    collection.insert_many(documents)
 
 
 if __name__ == "__main__":
