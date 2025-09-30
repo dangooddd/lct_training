@@ -1,5 +1,6 @@
 from pymongo.database import Database
 from tqdm import tqdm
+from pathlib import Path
 
 
 def merge_collections(
@@ -21,3 +22,11 @@ def merge_collections(
             data.append(document)
 
     db[destination].insert_many(data)
+
+
+def readlines_protected(file_path: Path):
+    try:
+        with open(file_path, "r") as file:
+            return file.readlines()
+    except Exception:
+        return []
