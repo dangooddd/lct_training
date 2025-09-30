@@ -60,7 +60,7 @@ def train(
 
 
 @app.command()
-def topics(
+def update_topics(
     load_path: Path,
     topic_info_save_path: Path = Path("data/topic_info.csv"),
     representation_model_name: Representation = "keybert",
