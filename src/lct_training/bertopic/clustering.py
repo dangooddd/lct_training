@@ -64,8 +64,9 @@ def update_topics(
     load_path: Path,
     topic_info_save_path: Path = Path("data/topic_info.csv"),
     representation_model_name: Representation = "keybert",
+    collection_name: str = AUGMENTED_COLLECTION,
 ):
-    collection = mongo_client[RAW_DB_NAME][AUGMENTED_COLLECTION]
+    collection = mongo_client[RAW_DB_NAME][collection_name]
     dataset = list(doc["text"] for doc in collection.find())
     topic_model = BERTopic.load(load_path)
     topic_model.update_topics(
