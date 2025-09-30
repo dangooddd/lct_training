@@ -27,7 +27,7 @@ def train(
     save_path: Path = Path("data/models/bertopic"),
     topic_info_save_path: Path = Path("data/topic_info.csv"),
     zeroshot: bool = False,
-    zeroshot_path: Path = Path("config/zeroshot_topics.txt"),
+    zeroshot_path: Path = ZEROSHOT_DICTIONARY_PATH,
     zeroshot_min_similarity: float = 0.7,
     embedding_model_name: Embedding = "default",
     representation_model_name: Representation = "keybert",
@@ -37,10 +37,7 @@ def train(
     save_path.parent.mkdir(exist_ok=True, parents=True)
     collection = mongo_client[RAW_DB_NAME][collection_name]
     dataset = list(doc["text"] for doc in collection.find())
-
-    zeroshot_topic_list = (
-        readlines_protected(ZEROSHOT_DICTIONARY_PATH) if zeroshot else None
-    )
+    zeroshot_topic_list = readlines_protected(zeroshot_path) if zeroshot else None
 
     topic_model = BERTopic(
         min_topic_size=min_topic_size,
