@@ -58,8 +58,14 @@ representation_model = {
 embedding_model = {
     "berta": embedding_model_berta,
     "jina": embedding_model_jina,
-    "default": "all-mpnet-base-v2",
+    "default": lambda: "all-mpnet-base-v2",
 }
 
 Embedding = Literal["berta", "jina", "default"]
 Representation = Literal["ollama", "keybert"]
+
+
+# ollama = representation_model["ollama"]()
+# print(ollama.default_prompt_)
+# print("---------------------")
+# print(ollama.default_system_prompt_)
