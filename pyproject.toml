@@ -7,11 +7,11 @@ requires-python = ">=3.12"
 dependencies = [
     "beautifulsoup4>=4.13.5",
     "bertopic>=0.17.3",
+    "colorama>=0.4.6",
     "einops>=0.8.1",
     "emoji>=2.15.0",
     "fastopic>=1.0.1",
     "fastparquet>=2024.11.0",
-    "flash-attn>=2.8.3",
     "ipykernel>=6.30.1",
     "joblib>=1.5.2",
     "markdown-it-py>=4.0.0",
@@ -34,7 +34,7 @@ dependencies = [
     "topmost>=1.0.2",
     "torch>=2.8.0",
     "tqdm>=4.67.1",
-    "transformers>=4.56.2",
+    "transformers[torch]>=4.56.2",
     "typer>=0.19.2",
 ]
 
