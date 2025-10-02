@@ -63,9 +63,3 @@ embedding_model = {
 
 Embedding = Literal["berta", "jina", "default"]
 Representation = Literal["ollama", "keybert"]
-
-
-# ollama = representation_model["ollama"]()
-# print(ollama.default_prompt_)
-# print("---------------------")
-# print(ollama.default_system_prompt_)

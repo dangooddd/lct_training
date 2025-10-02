@@ -1,14 +1,13 @@
-from pymongo import MongoClient
 from markdown_it import MarkdownIt
 from mdit_plain.renderer import RendererPlain
-from ..config import MONGO_HOST, MONGO_PORT, RAW_DB_NAME
+from ..config import RAW_DB_NAME
+from .. import mongo_client
 from tqdm import tqdm
 from typer import Typer
 
 app = Typer()
-LLM_BEFORE_CLEAN = "Список"
-LLM_AFTER_CLEAN = "Вывод"
-LLM_REMOVE_WORD = "Список"
+LLM_CLEAN = [("Список", "Вывод"), ("идеи", "Вывод")]
+LLM_REMOVE_WORD = ["Список", "идеи"]
 
 
 def between_words(first: str, second: str, text: str):
@@ -17,6 +16,7 @@ def between_words(first: str, second: str, text: str):
     folded_text = text.casefold()
 
     first_index = folded_text.find(first)
+    first_index = 0 if first_index == -1 else first_index
     second_index = folded_text.find(second)
     return text[first_index:second_index]
 
@@ -41,14 +41,6 @@ def split_and_remove_empty(text: str):
 
 @app.command()
 def clean_llm(mongo_input_name: str, mongo_output_name: str):
-    mongo_client = MongoClient(MONGO_HOST, MONGO_PORT)
-    try:
-        mongo_client.admin.command("ping")
-        print("Connected to MongoDB server")
-    except Exception:
-        print("Server not available")
-        return
-
     db = mongo_client[RAW_DB_NAME]
     input_collection = db[mongo_input_name]
     output_collection = db[mongo_output_name]
@@ -57,9 +49,13 @@ def clean_llm(mongo_input_name: str, mongo_output_name: str):
     for doc in tqdm(input_collection.find()):
         id = doc["id"]
         service = doc["service"]
+        text = doc["text"]
+
         if output_collection.find_one({"id": id, "service": service}) is None:
-            text = between_words(LLM_BEFORE_CLEAN, LLM_AFTER_CLEAN, doc["text"])
-            text = remove_lines_with_word(LLM_REMOVE_WORD, text)
+            for first, second in LLM_CLEAN:
+                text = between_words(first, second, text)
+            for clean in LLM_REMOVE_WORD:
+                text = remove_lines_with_word(clean, text)
             to_output.append({"id": id, "service": service, "text": text})
 
     output_collection.insert_many(to_output)
@@ -67,14 +63,6 @@ def clean_llm(mongo_input_name: str, mongo_output_name: str):
 
 @app.command()
 def split(mongo_input_name: str, mongo_output_name: str, force_append: bool = False):
-    mongo_client = MongoClient(MONGO_HOST, MONGO_PORT)
-    try:
-        mongo_client.admin.command("ping")
-        print("Connected to MongoDB server")
-    except Exception:
-        print("Server not available")
-        return
-
     db = mongo_client[RAW_DB_NAME]
     input_collection = db[mongo_input_name]
     output_collection = db[mongo_output_name]

@@ -1,5 +1,5 @@
-from pymongo import MongoClient
-from ..config import MONGO_HOST, MONGO_PORT, RAW_DB_NAME, BEFORE_AUGMENTATION_COLLECTION
+from ..config import RAW_DB_NAME, BEFORE_AUGMENTATION_COLLECTION
+from .. import mongo_client
 from . import SYSTEM_PROMPT
 from .ollama import OLLAMA_AUGMENTED_COLLECTION
 from tqdm import tqdm
@@ -27,16 +27,8 @@ def mongo_to_yandex(
     augmented_collection_name: str = AUGMENTED_COLLECTION,
     before_augmentation_collection_name: str = BEFORE_AUGMENTATION_COLLECTION,
 ):
-    client = MongoClient(MONGO_HOST, MONGO_PORT)
-    try:
-        client.admin.command("ping")
-        print("Connected to MongoDB server")
-    except Exception:
-        print("Server not available")
-        return
-
-    collection = client[RAW_DB_NAME][before_augmentation_collection_name]
-    augmented_collection = client[RAW_DB_NAME][augmented_collection_name]
+    collection = mongo_client[RAW_DB_NAME][before_augmentation_collection_name]
+    augmented_collection = mongo_client[RAW_DB_NAME][augmented_collection_name]
 
     jsonl_common = []
     jsonl_yandex = []
@@ -63,17 +55,9 @@ def yandex_to_mongo(
     yandex_path: Path = Path("data/yandex_output.parquet"),
     collection_name: str = "yandex_augmented",
 ):
-    client = MongoClient(MONGO_HOST, MONGO_PORT)
-    try:
-        client.admin.command("ping")
-        print("Connected to MongoDB server")
-    except Exception:
-        print("Server not available")
-        return
-
     output = pd.read_parquet(yandex_path)
     common = pd.read_json(common_path, lines=True)
-    collection = client[RAW_DB_NAME][collection_name]
+    collection = mongo_client[RAW_DB_NAME][collection_name]
     documents = []
 
     for (_, res), (_, doc) in tqdm(zip(output.iterrows(), common.iterrows())):
