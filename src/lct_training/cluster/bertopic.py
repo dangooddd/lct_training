@@ -17,7 +17,6 @@ from .common import (
     Representation,
 )
 from ..util import readlines_protected
-from pymongo import MongoClient
 from bertopic import BERTopic
 from pathlib import Path
 from typer import Typer
@@ -64,9 +63,8 @@ def train(
     topic_model.get_topic_info().to_csv(topic_info_save_path)
     topic_model.save(
         save_path,
-        serialization="safetensors",
-        save_ctfidf=True,
-        save_embedding_model=True,
+        serialization="pickle",
+        save_embedding_model=False,
     )
 
 
